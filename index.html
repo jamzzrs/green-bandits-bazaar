@@ -186,6 +186,19 @@
     background: #364738;
   }
 
+  .flat-bonus-pill {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: rgba(200, 40, 40, 0.9);
+    border: 1px solid var(--xmas-gold);
+    color: var(--xmas-gold);
+    font-size: 0.62rem;
+    font-weight: bold;
+    padding: 1px 4px;
+    border-radius: 2px;
+  }
+
   .item-icon {
     width: 42px;
     height: 42px;
@@ -247,7 +260,8 @@
   .item-card.sold .item-title,
   .item-card.sold .price-line,
   .item-card.sold .bazaar-price,
-  .item-card.sold .action-tag {
+  .item-card.sold .action-tag,
+  .item-card.sold .flat-bonus-pill {
     opacity: 0.15;
     filter: grayscale(100%);
   }
@@ -312,7 +326,7 @@
   }
 
   .modal-box.host-wide {
-    max-width: 660px;
+    max-width: 680px;
   }
 
   .close-btn {
@@ -420,7 +434,7 @@
   }
   .host-list {
     margin-top: 6px;
-    max-height: 165px;
+    max-height: 175px;
     overflow-y: auto;
   }
   .host-item-row {
@@ -433,6 +447,13 @@
     border: 1px solid #4a634d;
     font-size: 0.78rem;
     gap: 8px;
+  }
+  .approve-panel {
+    background: rgba(28, 89, 44, 0.22);
+    border: 1px solid var(--xmas-green);
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 3px;
   }
   .btn-sm {
     padding: 4px 8px;
@@ -492,15 +513,15 @@
           <li><strong>Pick an Open Bounty:</strong> Check Travis's counter below for any available item slot. First come, first served!</li>
           <li><strong>Get the Drop + Type the Codeword:</strong> When you obtain the drop in-game, type the active <strong>Chat Codeword</strong> (<strong id="rulesCodeword" style="color: #55ff99;">SANTA</strong>) in your in-game chat box before taking your screenshot.</li>
           <li><strong>Submit Your Proof:</strong> Click the item card, enter your RSN, and upload your screenshot. The slot immediately locks into <span style="color: var(--xmas-gold);">PENDING REVIEW</span> while staff checks Discord.</li>
-          <li><strong>Claim Your Payout:</strong> Once verified, staff marks the slot <span style="color: #ff6666;">SOLD</span> and pays out your GP!</li>
+          <li><strong>Claim Your Payout:</strong> Once verified, staff approves the slot (<span style="color: #ff6666;">SOLD</span>) and pays out your GP!</li>
         </ol>
       </div>
 
       <div class="rules-card">
         <h4>💰 Main &amp; Ironman Payout Rules</h4>
         <ul>
-          <li><strong>Main Accounts:</strong> Trade the item to a designated clan staff member to receive <strong>Live GE Value + <span id="rulesBonusPct1">20%</span> Bonus GP</strong>!</li>
-          <li><strong>Ironmen Accounts:</strong> Keep your hard-earned drop! Just submit the verified drop screenshot with the codeword to receive the flat <strong><span id="rulesBonusPct2">20%</span> Bonus GP</strong> on your main or alt.</li>
+          <li><strong>Main Accounts:</strong> Trade the item to a designated clan staff member to receive <strong>Live GE Value + <span id="rulesBonusPct1">20%</span> Bonus GP</strong> (plus any special item flat bonus)!</li>
+          <li><strong>Ironmen Accounts:</strong> Keep your hard-earned drop! Just submit the verified drop screenshot with the codeword to receive the <strong><span id="rulesBonusPct2">20%</span> Bonus GP</strong> (plus any special item flat bonus) on your main or alt.</li>
         </ul>
       </div>
 
@@ -569,11 +590,12 @@
       </div>
 
       <div class="host-section">
-        <label style="display:block; margin-bottom: 6px;">Add Item (Auto-pulls OSRS Wiki Icon &amp; Live GE Price):</label>
-        <div style="display: flex; gap: 6px; margin-bottom: 6px;">
-          <input type="text" id="wikiItemSearch" list="osrsItemsDatalist" placeholder="Type OSRS item name (e.g., Twisted bow, Abyssal whip)..." style="flex: 2;" oninput="previewSelectedWikiItem()">
+        <label style="display:block; margin-bottom: 6px;">Add Item (Auto-pulls OSRS Wiki Icon, Live GE Price + Optional Flat GP Bonus):</label>
+        <div style="display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+          <input type="text" id="wikiItemSearch" list="osrsItemsDatalist" placeholder="Type OSRS item name (e.g., Twisted bow)..." style="flex: 2; min-width: 170px;" oninput="previewSelectedWikiItem()">
           <datalist id="osrsItemsDatalist"></datalist>
-          <input type="number" id="wikiItemQty" min="1" value="1" title="Quantity" placeholder="Qty" style="width: 65px;" oninput="previewSelectedWikiItem()">
+          <input type="number" id="wikiItemQty" min="1" value="1" title="Quantity" placeholder="Qty" style="width: 58px;" oninput="previewSelectedWikiItem()">
+          <input type="number" id="wikiItemFlatBonus" min="0" step="100000" value="0" title="Extra Flat GP Bonus for this item only" placeholder="Flat Bonus GP" style="width: 130px;" oninput="previewSelectedWikiItem()">
         </div>
         <div style="display: flex; gap: 6px;">
           <input type="text" id="wikiItemHowTo" placeholder="Acquisition note (e.g., Zulrah drop or Medium Clue)" style="flex: 1;">
@@ -582,16 +604,45 @@
         <div id="wikiItemPreview" style="font-size: 0.74rem; color: #55ff99; margin-top: 6px; min-height: 16px;"></div>
       </div>
 
+      <!-- Inline Approval & Mandatory Payout Prompt -->
+      <div class="approve-panel" id="approvePanel" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <strong style="color: var(--xmas-green); font-size: 0.82rem;">✅ Approve &amp; Log Payout for: <span id="approveItemTitle" style="color: var(--xmas-gold);"></span></strong>
+          <button type="button" class="btn-sm btn-danger" onclick="cancelApprovePanel()">Cancel</button>
+        </div>
+        <div style="font-size: 0.72rem; color: #ccc; margin-bottom: 6px;">
+          Logging the payout is required when approving an item so the event cost ledger and Discord receipt stay accurate.
+        </div>
+        <div style="display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+          <input type="text" id="approveRsnInput" placeholder="Winner RSN..." style="flex: 1.3; min-width: 120px;">
+          <select id="approveTypeSelect" style="flex: 1.2; min-width: 130px;" onchange="recalcApproveAmounts()">
+            <option value="Main (GE + Bonus)">Main (GE + Bonus)</option>
+            <option value="Ironman (Bonus Only)">Ironman (Bonus Only)</option>
+          </select>
+        </div>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <div style="flex: 1; display: flex; flex-direction: column;">
+            <span style="font-size: 0.68rem; color: #aaa; margin-bottom: 2px;">Total GP Traded:</span>
+            <input type="number" id="approveAmountInput" min="0" oninput="syncApproveMarkup()">
+          </div>
+          <div style="flex: 1; display: flex; flex-direction: column;">
+            <span style="font-size: 0.68rem; color: var(--xmas-green); margin-bottom: 2px;">Net Event Cost (Markup + Flat):</span>
+            <input type="number" id="approveMarkupInput" min="0">
+          </div>
+          <button type="button" class="btn-sm btn-verify" id="confirmApproveBtn" style="align-self: flex-end; height: 29px;" onclick="submitApproveAndPay()">✅ Confirm Sold &amp; Log</button>
+        </div>
+      </div>
+
       <div style="font-size: 0.76rem; color: #aaa; margin-bottom: 4px;">
-        Active Board Slots (Verify claims or remove items):
+        Active Board Slots (Approve claims, edit item flat bonus, or remove items):
       </div>
 
       <div class="host-list" id="hostItemsList"></div>
 
-      <!-- Payout Tracking Section -->
+      <!-- Manual Payout Tracking Section -->
       <div class="host-section" style="margin-top: 10px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-          <label style="margin: 0; font-weight: bold;">💸 Record &amp; Track Payouts (Sends Receipt to Discord):</label>
+          <label style="margin: 0; font-weight: bold;">💸 Manual Payout Entry &amp; Event Cost Ledger:</label>
           <span id="totalPaidBadge" style="font-size: 0.75rem; color: var(--xmas-green); font-weight: bold;">Event Cost (Markup): 0 gp</span>
         </div>
 
@@ -633,6 +684,7 @@
       wikiId: 2577,
       name: "Ranger boots",
       qty: 1,
+      flatBonus: 0,
       fallbackPrice: 32000000,
       howToGet: "Medium Clue Scroll Reward.",
       icon: "https://oldschool.runescape.wiki/images/Ranger_boots_detail.png"
@@ -642,6 +694,7 @@
       wikiId: 11920,
       name: "Dragon pickaxe",
       qty: 1,
+      flatBonus: 0,
       fallbackPrice: 1300000,
       howToGet: "Wildy bosses (Vet'ion, Callisto, Venenatis) or KBD.",
       icon: "https://oldschool.runescape.wiki/images/Dragon_pickaxe_detail.png"
@@ -651,6 +704,7 @@
       wikiId: 6571,
       name: "Uncut onyx",
       qty: 1,
+      flatBonus: 0,
       fallbackPrice: 2800000,
       howToGet: "TzHaar gem shop (300k TokKul) or Zulrah drop.",
       icon: "https://oldschool.runescape.wiki/images/Uncut_onyx_detail.png"
@@ -660,6 +714,7 @@
       wikiId: 207,
       name: "Grimy ranarr weed",
       qty: 100,
+      flatBonus: 0,
       fallbackPrice: 6500,
       howToGet: "Herb patches, Aberrant Spectres, or Wyverns.",
       icon: "https://oldschool.runescape.wiki/images/Grimy_ranarr_weed_detail.png"
@@ -668,7 +723,9 @@
 
   let weeklyItems = [...defaultItems];
   let activeItem = null;
+  let approvingItemId = null;
   let globalStatuses = {};
+  let pendingClaims = {};
   let payoutLog = [];
   let currentWeeklyCodeword = "SANTA";
   let currentBonusPercent = 20;
@@ -704,6 +761,22 @@
     return (item.fallbackPrice || 0) * qty;
   }
 
+  function getItemMarkup(item) {
+    const baseTotal = getItemBasePrice(item);
+    const pctBonus = Math.round(baseTotal * (currentBonusPercent / 100));
+    const flatBonus = Number(item.flatBonus) || 0;
+    return pctBonus + flatBonus;
+  }
+
+  function getItemTotalPayout(item) {
+    return getItemBasePrice(item) + getItemMarkup(item);
+  }
+
+  function getBonusLabel(item) {
+    const flat = Number(item.flatBonus) || 0;
+    return flat > 0 ? `+${currentBonusPercent}% + ${formatGp(flat)}` : `+${currentBonusPercent}%`;
+  }
+
   function getDisplayTitle(item) {
     const qty = Number(item.qty) || 1;
     return qty > 1 ? `${item.name} x${qty}` : item.name;
@@ -736,12 +809,11 @@
     adjustCounterGrid();
     grid.innerHTML = "";
 
-    const multiplier = 1 + (currentBonusPercent / 100);
-
     weeklyItems.forEach(item => {
       const status = globalStatuses[item.id] || "available";
       const baseTotal = getItemBasePrice(item);
-      const bonusPrice = Math.round(baseTotal * multiplier);
+      const bonusPrice = getItemTotalPayout(item);
+      const flatBonus = Number(item.flatBonus) || 0;
       const displayName = getDisplayTitle(item);
       const iconSrc = item.icon || wikiIconUrl(item.name);
 
@@ -751,7 +823,9 @@
       if (status === "available") {
         card.onclick = () => openSubmitModal(item);
       } else if (status === "pending") {
-        card.onclick = () => alert(`${displayName} has a submission pending clan verification in Discord!`);
+        const claim = pendingClaims[item.id];
+        const who = claim && claim.rsn ? ` by ${claim.rsn}` : "";
+        card.onclick = () => alert(`${displayName} has a submission${who} pending clan verification in Discord!`);
       }
 
       let badgeText = "UPLOAD PROOF";
@@ -759,6 +833,7 @@
       if (status === "sold") badgeText = "OUT OF STOCK";
 
       card.innerHTML = `
+        ${flatBonus > 0 ? `<div class="flat-bonus-pill">+${formatGp(flatBonus)}</div>` : ""}
         <div class="cobweb-layer">
           <svg class="cobweb-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
             <path d="M0,0 Q35,10 50,50 Q10,35 0,0" stroke="#cde" stroke-width="0.7" fill="none"/>
@@ -826,6 +901,7 @@
         if (Array.isArray(globalStatuses._weeklyItems) && globalStatuses._weeklyItems.length > 0) {
           weeklyItems = globalStatuses._weeklyItems;
         }
+        pendingClaims = globalStatuses._pendingClaims || {};
         payoutLog = Array.isArray(globalStatuses._payoutLog) ? globalStatuses._payoutLog : [];
         updateHeaderUI();
       }
@@ -847,7 +923,8 @@
         })
       });
       if (!res.ok) {
-        alert("Server rejected update. Check your admin password.");
+        const errData = await res.json().catch(() => ({}));
+        alert(errData.error || "Server rejected update. Check your admin password.");
         return false;
       }
       await loadGlobalStatus();
@@ -886,6 +963,7 @@
   function previewSelectedWikiItem() {
     const rawName = document.getElementById("wikiItemSearch").value.trim();
     const qty = Math.max(1, Number(document.getElementById("wikiItemQty").value) || 1);
+    const flatBonus = Math.max(0, Number(document.getElementById("wikiItemFlatBonus").value) || 0);
     const preview = document.getElementById("wikiItemPreview");
     if (!rawName) {
       preview.textContent = "";
@@ -894,15 +972,15 @@
 
     const match = geMappingByName[rawName.toLowerCase()];
     if (match) {
-      const unit = getItemBasePrice({ wikiId: match.id, qty: 1 });
-      const total = unit * qty;
-      const bonus = Math.round(total * (1 + currentBonusPercent / 100));
+      const tempItem = { wikiId: match.id, qty, flatBonus };
+      const total = getItemBasePrice(tempItem);
+      const payout = getItemTotalPayout(tempItem);
       preview.style.color = "#55ff99";
-      preview.textContent = `✓ Found "${match.name}" (ID: ${match.id}) — GE: ${formatGp(total)} gp → Bazaar (+${currentBonusPercent}%): ${formatGp(bonus)} gp`;
+      preview.textContent = `✓ Found "${match.name}" — GE: ${formatGp(total)} gp → Bazaar (${getBonusLabel(tempItem)}): ${formatGp(payout)} gp`;
     } else {
       preview.style.color = "#ffd166";
       preview.textContent = geLoaded
-        ? "Item not in GE tradeable list (will still pull Wiki icon by name, 0 GE base)."
+        ? `Item not in GE tradeable list (will still pull Wiki icon by name${flatBonus > 0 ? `, +${formatGp(flatBonus)} flat bonus` : ""}).`
         : "Loading GE price list...";
     }
   }
@@ -910,6 +988,7 @@
   async function addWikiItem() {
     const rawName = document.getElementById("wikiItemSearch").value.trim();
     const qty = Math.max(1, Number(document.getElementById("wikiItemQty").value) || 1);
+    const flatBonus = Math.max(0, Number(document.getElementById("wikiItemFlatBonus").value) || 0);
     const howTo = document.getElementById("wikiItemHowTo").value.trim() || "Obtain drop in-game.";
 
     if (!rawName) {
@@ -926,6 +1005,7 @@
       wikiId: match ? match.id : null,
       name: cleanName,
       qty: qty,
+      flatBonus: flatBonus,
       fallbackPrice: 0,
       howToGet: howTo,
       icon: wikiIconUrl(cleanName)
@@ -940,8 +1020,28 @@
     if (ok) {
       document.getElementById("wikiItemSearch").value = "";
       document.getElementById("wikiItemQty").value = "1";
+      document.getElementById("wikiItemFlatBonus").value = "0";
       document.getElementById("wikiItemHowTo").value = "";
       document.getElementById("wikiItemPreview").textContent = "";
+      renderHostList();
+      populatePayoutDropdown();
+    }
+  }
+
+  async function editItemFlatBonus(itemId) {
+    const item = weeklyItems.find(i => i.id === itemId);
+    if (!item) return;
+    const currentFlat = Number(item.flatBonus) || 0;
+    const input = prompt(`Set extra flat GP bonus for ${getDisplayTitle(item)} (e.g., 5000000 for +5M, or 0 for none):`, currentFlat);
+    if (input === null) return;
+    const parsed = Math.max(0, Number(input.replace(/,/g, "")) || 0);
+
+    const updatedList = weeklyItems.map(i => i.id === itemId ? { ...i, flatBonus: parsed } : i);
+    const ok = await postHostUpdate({
+      saveConfig: true,
+      weeklyItems: updatedList
+    });
+    if (ok) {
       renderHostList();
       populatePayoutDropdown();
     }
@@ -958,11 +1058,95 @@
       weeklyItems: updatedList
     });
     if (ok) {
+      if (approvingItemId === itemId) cancelApprovePanel();
       renderHostList();
       populatePayoutDropdown();
     }
   }
 
+  // Inline Approval + Mandatory Payout Tracking
+  function openApprovePanel(itemId) {
+    const item = weeklyItems.find(i => i.id === itemId);
+    if (!item) return;
+
+    approvingItemId = itemId;
+    const claim = pendingClaims[itemId];
+    document.getElementById("approveItemTitle").textContent = getDisplayTitle(item);
+    document.getElementById("approveRsnInput").value = (claim && claim.rsn) ? claim.rsn : "";
+    document.getElementById("approveTypeSelect").value = "Main (GE + Bonus)";
+    recalcApproveAmounts();
+
+    const panel = document.getElementById("approvePanel");
+    panel.style.display = "block";
+    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function recalcApproveAmounts() {
+    const item = weeklyItems.find(i => i.id === approvingItemId);
+    if (!item) return;
+    const typeVal = document.getElementById("approveTypeSelect").value;
+    const baseTotal = getItemBasePrice(item);
+    const markupTotal = getItemMarkup(item);
+    const isIronman = typeVal.startsWith("Ironman");
+
+    document.getElementById("approveAmountInput").value = isIronman ? markupTotal : (baseTotal + markupTotal);
+    document.getElementById("approveMarkupInput").value = markupTotal;
+  }
+
+  function syncApproveMarkup() {
+    const typeVal = document.getElementById("approveTypeSelect").value;
+    if (typeVal.startsWith("Ironman")) {
+      document.getElementById("approveMarkupInput").value = document.getElementById("approveAmountInput").value;
+    }
+  }
+
+  function cancelApprovePanel() {
+    approvingItemId = null;
+    document.getElementById("approvePanel").style.display = "none";
+  }
+
+  async function submitApproveAndPay() {
+    if (!approvingItemId) return;
+    const item = weeklyItems.find(i => i.id === approvingItemId);
+    const rsn = document.getElementById("approveRsnInput").value.trim();
+    const accountType = document.getElementById("approveTypeSelect").value;
+    const amount = Number(document.getElementById("approveAmountInput").value);
+    const markupAmount = Number(document.getElementById("approveMarkupInput").value);
+    const btn = document.getElementById("confirmApproveBtn");
+
+    if (!rsn) {
+      alert("Please enter the winner's RSN before approving this item.");
+      return;
+    }
+    if (isNaN(amount) || amount < 0 || isNaN(markupAmount) || markupAmount < 0) {
+      alert("Please enter valid GP payout amounts.");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Approving...";
+
+    const ok = await postHostUpdate({
+      approveAndPay: true,
+      itemId: approvingItemId,
+      rsn: rsn,
+      itemName: item ? getDisplayTitle(item) : "Bazaar Item",
+      accountType: accountType,
+      amount: amount,
+      markupAmount: markupAmount
+    });
+
+    btn.disabled = false;
+    btn.textContent = "✅ Confirm Sold & Log";
+
+    if (ok) {
+      cancelApprovePanel();
+      renderHostList();
+      renderPayoutLog();
+    }
+  }
+
+  // Manual Payout Entry
   function populatePayoutDropdown() {
     const sel = document.getElementById("payoutItemSelect");
     if (!sel) return;
@@ -987,11 +1171,11 @@
     if (!item) return;
 
     const baseTotal = getItemBasePrice(item);
-    const bonusOnly = Math.round(baseTotal * (currentBonusPercent / 100));
+    const markupTotal = getItemMarkup(item);
     const isIronman = typeSel.value.startsWith("Ironman");
 
-    amtInput.value = isIronman ? bonusOnly : (baseTotal + bonusOnly);
-    markupInput.value = bonusOnly;
+    amtInput.value = isIronman ? markupTotal : (baseTotal + markupTotal);
+    markupInput.value = markupTotal;
   }
 
   function syncMarkupInput() {
@@ -1078,7 +1262,7 @@
         <div style="min-width:0; overflow:hidden; text-overflow:ellipsis;">
           <strong style="color: var(--xmas-gold);">${entry.rsn}</strong> — ${entry.itemName}<br>
           <span style="font-size: 0.72rem; color: #2ecc71;">Cost: ${markupVal.toLocaleString()} gp</span>
-          <span style="font-size: 0.7rem; color: #aaa;">(Traded: ${Number(entry.amount).toLocaleString()} gp • ${entry.accountType}${dateStr ? ` • ${dateStr}` : ""})</span>
+          <span style="font-size: 0.7rem; color: #aaa;">(Traded: ${Number(entry.amount).toLocaleString()} gp • ${entry.accountType}${dateStr ? ` • ${dateStr})` : ""})</span>
         </div>
         <button type="button" class="btn-sm btn-danger" title="Delete Log Entry" onclick="deletePayoutEntry('${entry.id}')">✕</button>
       `;
@@ -1094,14 +1278,14 @@
   function openSubmitModal(item) {
     activeItem = item;
     const baseTotal = getItemBasePrice(item);
-    const bonusPrice = Math.round(baseTotal * (1 + currentBonusPercent / 100));
+    const bonusPrice = getItemTotalPayout(item);
     const displayName = getDisplayTitle(item);
 
     document.getElementById("mIcon").src = item.icon || wikiIconUrl(item.name);
     document.getElementById("mName").textContent = displayName;
     document.getElementById("mHowTo").textContent = item.howToGet;
     document.getElementById("mBase").textContent = baseTotal.toLocaleString();
-    document.getElementById("mBonusPct").textContent = `+${currentBonusPercent}%`;
+    document.getElementById("mBonusPct").textContent = getBonusLabel(item);
     document.getElementById("mPayout").textContent = bonusPrice.toLocaleString();
     document.getElementById("modalCodeword").textContent = currentWeeklyCodeword;
     document.getElementById("statusMsg").textContent = "";
@@ -1118,7 +1302,10 @@
       const status = globalStatuses[item.id] || "available";
       const displayName = getDisplayTitle(item);
       const baseTotal = getItemBasePrice(item);
-      const bonusPrice = Math.round(baseTotal * (1 + currentBonusPercent / 100));
+      const bonusPrice = getItemTotalPayout(item);
+      const flatBonus = Number(item.flatBonus) || 0;
+      const claim = pendingClaims[item.id];
+      const claimantText = (status === "pending" && claim && claim.rsn) ? ` • Claimed by: ${claim.rsn}` : "";
 
       const row = document.createElement("div");
       row.className = "host-item-row";
@@ -1126,15 +1313,17 @@
         <div style="display:flex; align-items:center; gap:8px; min-width:0;">
           <img src="${item.icon || wikiIconUrl(item.name)}" style="width:28px; height:28px; object-fit:contain;" onerror="this.style.display='none'">
           <div style="overflow:hidden; text-overflow:ellipsis;">
-            <strong>${displayName}</strong> <span style="color:#aaa;">(${formatGp(baseTotal)} → ${formatGp(bonusPrice)})</span><br>
+            <strong>${displayName}</strong> <span style="color:#aaa;">(${formatGp(baseTotal)} → ${formatGp(bonusPrice)})</span>
+            ${flatBonus > 0 ? `<span style="color: var(--xmas-gold); font-size: 0.7rem;">[+${formatGp(flatBonus)} flat]</span>` : ""}<br>
             <span style="font-size: 0.72rem; color: ${status === 'sold' ? '#ff5555' : (status === 'pending' ? '#ffd166' : '#2ecc71')}">
-              Status: ${status.toUpperCase()}
+              Status: ${status.toUpperCase()}${claimantText}
             </span>
           </div>
         </div>
         <div style="display:flex; gap:4px; flex-shrink:0;">
-          ${status !== 'sold' ? `<button type="button" class="btn-sm btn-verify" onclick="updateItemState('${item.id}', 'sold')">Mark Sold</button>` : ''}
-          ${status !== 'available' ? `<button type="button" class="btn-sm btn-reopen" onclick="updateItemState('${item.id}', null)">Re-open</button>` : ''}
+          <button type="button" class="btn-sm btn-reopen" title="Set Flat GP Bonus" onclick="editItemFlatBonus('${item.id}')">+Flat GP</button>
+          ${status !== 'sold' ? `<button type="button" class="btn-sm btn-verify" onclick="openApprovePanel('${item.id}')">Approve &amp; Pay</button>` : ''}
+          ${status === 'sold' ? `<button type="button" class="btn-sm btn-reopen" onclick="updateItemState('${item.id}', null)">Re-open</button>` : ''}
           <button type="button" class="btn-sm btn-danger" title="Remove Item" onclick="removeWikiItem('${item.id}')">✕</button>
         </div>
       `;
@@ -1172,6 +1361,7 @@
 
     document.getElementById("newCodewordInput").value = currentWeeklyCodeword;
     document.getElementById("bonusPercentInput").value = currentBonusPercent;
+    cancelApprovePanel();
     renderHostList();
     populatePayoutDropdown();
     renderPayoutLog();
@@ -1183,6 +1373,7 @@
     if (confirm("Clear all Sold and Pending stamps so all current items are open again? (Your Payout Log will be kept.)")) {
       const ok = await postHostUpdate({ resetAll: true });
       if (ok) {
+        cancelApprovePanel();
         renderHostList();
         alert("✅ All current slots are now open!");
       }
@@ -1193,6 +1384,7 @@
     document.getElementById("rulesModal").style.display = "none";
     document.getElementById("submitModal").style.display = "none";
     document.getElementById("hostModal").style.display = "none";
+    cancelApprovePanel();
     activeItem = null;
   }
 
@@ -1217,8 +1409,7 @@
     statusMsg.style.color = "#ffd166";
     statusMsg.textContent = "Sending screenshot to Discord staff...";
 
-    const baseTotal = getItemBasePrice(activeItem);
-    const bonusPrice = Math.round(baseTotal * (1 + currentBonusPercent / 100));
+    const bonusPrice = getItemTotalPayout(activeItem);
     const displayName = getDisplayTitle(activeItem);
 
     try {
@@ -1230,7 +1421,7 @@
           color: 13117480,
           fields: [
             { name: "RuneScape Name", value: rsn, inline: true },
-            { name: `Payout Owed (+${currentBonusPercent}%)`, value: `${bonusPrice.toLocaleString()} gp`, inline: true },
+            { name: `Payout Owed (${getBonusLabel(activeItem)})`, value: `${bonusPrice.toLocaleString()} gp`, inline: true },
             { name: "Required Codeword", value: `\`${currentWeeklyCodeword}\``, inline: true },
             { name: "Status", value: "⏳ Pending Staff Verification", inline: true }
           ],
@@ -1241,6 +1432,7 @@
 
       formData.append("payload_json", JSON.stringify(payload));
       formData.append("item_id", activeItem.id);
+      formData.append("rsn", rsn);
       formData.append("file", file, file.name);
 
       const res = await fetch(DISCORD_PROXY_URL, { 
