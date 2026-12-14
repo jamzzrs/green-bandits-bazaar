@@ -304,7 +304,7 @@
     outline: 2px solid var(--xmas-red);
     width: 92%;
     max-width: 480px;
-    max-height: 90%;
+    max-height: 92%;
     overflow-y: auto;
     padding: 16px;
     position: relative;
@@ -312,7 +312,7 @@
   }
 
   .modal-box.host-wide {
-    max-width: 640px;
+    max-width: 660px;
   }
 
   .close-btn {
@@ -378,7 +378,7 @@
     font-size: 0.78rem;
   }
 
-  input[type="text"], input[type="number"], input[type="file"] {
+  input[type="text"], input[type="number"], input[type="file"], select {
     background: #101411;
     border: 1px solid #4a634d;
     color: #fff;
@@ -420,7 +420,7 @@
   }
   .host-list {
     margin-top: 6px;
-    max-height: 220px;
+    max-height: 165px;
     overflow-y: auto;
   }
   .host-item-row {
@@ -588,7 +588,31 @@
 
       <div class="host-list" id="hostItemsList"></div>
 
-      <button type="button" class="btn-reset-all" onclick="resetAllItems()">🔄 Clear All Sold/Pending Stamps (Keep Items)</button>
+      <!-- Payout Tracking Section -->
+      <div class="host-section" style="margin-top: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <label style="margin: 0; font-weight: bold;">💸 Record &amp; Track Payouts (Sends Receipt to Discord):</label>
+          <span id="totalPaidBadge" style="font-size: 0.75rem; color: var(--xmas-green); font-weight: bold;">Total Paid: 0 gp</span>
+        </div>
+
+        <div style="display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+          <input type="text" id="payoutRsnInput" placeholder="Player RSN paid..." style="flex: 1.2; min-width: 120px;">
+          <select id="payoutItemSelect" style="flex: 1.5; min-width: 140px;" onchange="autofillPayoutAmount()"></select>
+          <select id="payoutTypeSelect" style="flex: 1; min-width: 110px;" onchange="autofillPayoutAmount()">
+            <option value="Main (GE + Bonus)">Main (Full)</option>
+            <option value="Ironman (Bonus Only)">Ironman (Bonus)</option>
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 6px;">
+          <input type="number" id="payoutAmountInput" min="0" placeholder="GP Paid (e.g. 38400000)" style="flex: 1;">
+          <button type="button" class="btn-sm btn-verify" id="logPayoutBtn" onclick="recordPayout()">💸 Log &amp; Send to Discord</button>
+        </div>
+
+        <div class="host-list" id="payoutLogList" style="margin-top: 8px; max-height: 130px;"></div>
+      </div>
+
+      <button type="button" class="btn-reset-all" onclick="resetAllItems()">🔄 Clear All Sold/Pending Stamps (Keep Items &amp; Payout Log)</button>
     </div>
   </div>
 </div>
@@ -638,6 +662,7 @@
   let weeklyItems = [...defaultItems];
   let activeItem = null;
   let globalStatuses = {};
+  let payoutLog = [];
   let currentWeeklyCodeword = "SANTA";
   let currentBonusPercent = 20;
   let hostSessionPassword = null;
@@ -794,6 +819,7 @@
         if (Array.isArray(globalStatuses._weeklyItems) && globalStatuses._weeklyItems.length > 0) {
           weeklyItems = globalStatuses._weeklyItems;
         }
+        payoutLog = Array.isArray(globalStatuses._payoutLog) ? globalStatuses._payoutLog : [];
         updateHeaderUI();
       }
     } catch (e) {
@@ -844,6 +870,8 @@
       bonusPercent: pct
     });
     if (ok) {
+      renderHostList();
+      populatePayoutDropdown();
       alert(`✅ Updated! Codeword: ${word} | Bonus: +${pct}%`);
     }
   }
@@ -908,6 +936,7 @@
       document.getElementById("wikiItemHowTo").value = "";
       document.getElementById("wikiItemPreview").textContent = "";
       renderHostList();
+      populatePayoutDropdown();
     }
   }
 
@@ -921,7 +950,112 @@
       saveConfig: true,
       weeklyItems: updatedList
     });
-    if (ok) renderHostList();
+    if (ok) {
+      renderHostList();
+      populatePayoutDropdown();
+    }
+  }
+
+  function populatePayoutDropdown() {
+    const sel = document.getElementById("payoutItemSelect");
+    if (!sel) return;
+    sel.innerHTML = "";
+    weeklyItems.forEach(item => {
+      const opt = document.createElement("option");
+      opt.value = item.id;
+      opt.textContent = getDisplayTitle(item);
+      sel.appendChild(opt);
+    });
+    autofillPayoutAmount();
+  }
+
+  function autofillPayoutAmount() {
+    const sel = document.getElementById("payoutItemSelect");
+    const typeSel = document.getElementById("payoutTypeSelect");
+    const amtInput = document.getElementById("payoutAmountInput");
+    if (!sel || !typeSel || !amtInput) return;
+
+    const item = weeklyItems.find(i => i.id === sel.value);
+    if (!item) return;
+
+    const baseTotal = getItemBasePrice(item);
+    const bonusOnly = Math.round(baseTotal * (currentBonusPercent / 100));
+    amtInput.value = typeSel.value.startsWith("Ironman") ? bonusOnly : (baseTotal + bonusOnly);
+  }
+
+  async function recordPayout() {
+    const rsn = document.getElementById("payoutRsnInput").value.trim();
+    const sel = document.getElementById("payoutItemSelect");
+    const typeSel = document.getElementById("payoutTypeSelect");
+    const amount = Number(document.getElementById("payoutAmountInput").value);
+    const btn = document.getElementById("logPayoutBtn");
+
+    if (!rsn) {
+      alert("Enter the RSN of the player you paid.");
+      return;
+    }
+    if (isNaN(amount) || amount < 0) {
+      alert("Enter a valid GP payout amount.");
+      return;
+    }
+
+    const item = weeklyItems.find(i => i.id === sel.value);
+    const itemName = item ? getDisplayTitle(item) : "Custom Bounty";
+
+    btn.disabled = true;
+    btn.textContent = "Sending...";
+
+    const ok = await postHostUpdate({
+      logPayout: true,
+      rsn: rsn,
+      itemName: itemName,
+      accountType: typeSel.value,
+      amount: amount
+    });
+
+    btn.disabled = false;
+    btn.textContent = "💸 Log & Send to Discord";
+
+    if (ok) {
+      document.getElementById("payoutRsnInput").value = "";
+      renderPayoutLog();
+    }
+  }
+
+  async function deletePayoutEntry(payoutId) {
+    if (!confirm("Remove this payout entry from the ledger?")) return;
+    const ok = await postHostUpdate({ deletePayoutId: payoutId });
+    if (ok) renderPayoutLog();
+  }
+
+  function renderPayoutLog() {
+    const list = document.getElementById("payoutLogList");
+    const badge = document.getElementById("totalPaidBadge");
+    if (!list || !badge) return;
+
+    const totalPaid = payoutLog.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    badge.textContent = `Total Paid: ${formatGp(totalPaid)} gp (${payoutLog.length})`;
+
+    if (payoutLog.length === 0) {
+      list.innerHTML = `<div style="font-size: 0.74rem; color: #888; padding: 4px;">No payouts logged yet.</div>`;
+      return;
+    }
+
+    list.innerHTML = "";
+    payoutLog.forEach(entry => {
+      const dateStr = entry.paidAt ? new Date(entry.paidAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+      const row = document.createElement("div");
+      row.className = "host-item-row";
+      row.innerHTML = `
+        <div style="min-width:0; overflow:hidden; text-overflow:ellipsis;">
+          <strong style="color: var(--xmas-gold);">${entry.rsn}</strong> — ${entry.itemName}<br>
+          <span style="font-size: 0.72rem; color: #2ecc71;">${Number(entry.amount).toLocaleString()} gp</span>
+          <span style="font-size: 0.7rem; color: #aaa;">• ${entry.accountType} ${dateStr ? `(${dateStr})` : ""}</span>
+        </div>
+        <button type="button" class="btn-sm btn-danger" title="Delete Log Entry" onclick="deletePayoutEntry('${entry.id}')">✕</button>
+      `;
+      list.appendChild(row);
+    });
   }
 
   function openRulesModal() {
@@ -1011,12 +1145,14 @@
     document.getElementById("newCodewordInput").value = currentWeeklyCodeword;
     document.getElementById("bonusPercentInput").value = currentBonusPercent;
     renderHostList();
+    populatePayoutDropdown();
+    renderPayoutLog();
 
     document.getElementById("hostModal").style.display = "flex";
   }
 
   async function resetAllItems() {
-    if (confirm("Clear all Sold and Pending stamps so all current items are open again?")) {
+    if (confirm("Clear all Sold and Pending stamps so all current items are open again? (Your Payout Log will be kept.)")) {
       const ok = await postHostUpdate({ resetAll: true });
       if (ok) {
         renderHostList();
