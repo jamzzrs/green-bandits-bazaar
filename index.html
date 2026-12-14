@@ -592,7 +592,7 @@
       <div class="host-section" style="margin-top: 10px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
           <label style="margin: 0; font-weight: bold;">💸 Record &amp; Track Payouts (Sends Receipt to Discord):</label>
-          <span id="totalPaidBadge" style="font-size: 0.75rem; color: var(--xmas-green); font-weight: bold;">Total Paid: 0 gp</span>
+          <span id="totalPaidBadge" style="font-size: 0.75rem; color: var(--xmas-green); font-weight: bold;">Event Cost (Markup): 0 gp</span>
         </div>
 
         <div style="display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
@@ -604,9 +604,16 @@
           </select>
         </div>
 
-        <div style="display: flex; gap: 6px;">
-          <input type="number" id="payoutAmountInput" min="0" placeholder="GP Paid (e.g. 38400000)" style="flex: 1;">
-          <button type="button" class="btn-sm btn-verify" id="logPayoutBtn" onclick="recordPayout()">💸 Log &amp; Send to Discord</button>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <div style="flex: 1; display: flex; flex-direction: column;">
+            <span style="font-size: 0.68rem; color: #aaa; margin-bottom: 2px;">Total GP Traded:</span>
+            <input type="number" id="payoutAmountInput" min="0" placeholder="Total GP Traded" oninput="syncMarkupInput()">
+          </div>
+          <div style="flex: 1; display: flex; flex-direction: column;">
+            <span style="font-size: 0.68rem; color: var(--xmas-green); margin-bottom: 2px;">Net Event Cost (Markup GP):</span>
+            <input type="number" id="payoutMarkupInput" min="0" placeholder="Markup GP Spent">
+          </div>
+          <button type="button" class="btn-sm btn-verify" id="logPayoutBtn" style="align-self: flex-end; height: 29px;" onclick="recordPayout()">💸 Log &amp; Send</button>
         </div>
 
         <div class="host-list" id="payoutLogList" style="margin-top: 8px; max-height: 130px;"></div>
@@ -973,14 +980,29 @@
     const sel = document.getElementById("payoutItemSelect");
     const typeSel = document.getElementById("payoutTypeSelect");
     const amtInput = document.getElementById("payoutAmountInput");
-    if (!sel || !typeSel || !amtInput) return;
+    const markupInput = document.getElementById("payoutMarkupInput");
+    if (!sel || !typeSel || !amtInput || !markupInput) return;
 
     const item = weeklyItems.find(i => i.id === sel.value);
     if (!item) return;
 
     const baseTotal = getItemBasePrice(item);
     const bonusOnly = Math.round(baseTotal * (currentBonusPercent / 100));
-    amtInput.value = typeSel.value.startsWith("Ironman") ? bonusOnly : (baseTotal + bonusOnly);
+    const isIronman = typeSel.value.startsWith("Ironman");
+
+    amtInput.value = isIronman ? bonusOnly : (baseTotal + bonusOnly);
+    markupInput.value = bonusOnly;
+  }
+
+  function syncMarkupInput() {
+    const typeSel = document.getElementById("payoutTypeSelect");
+    const amtInput = document.getElementById("payoutAmountInput");
+    const markupInput = document.getElementById("payoutMarkupInput");
+    if (!typeSel || !amtInput || !markupInput) return;
+
+    if (typeSel.value.startsWith("Ironman")) {
+      markupInput.value = amtInput.value;
+    }
   }
 
   async function recordPayout() {
@@ -988,14 +1010,15 @@
     const sel = document.getElementById("payoutItemSelect");
     const typeSel = document.getElementById("payoutTypeSelect");
     const amount = Number(document.getElementById("payoutAmountInput").value);
+    const markupAmount = Number(document.getElementById("payoutMarkupInput").value);
     const btn = document.getElementById("logPayoutBtn");
 
     if (!rsn) {
       alert("Enter the RSN of the player you paid.");
       return;
     }
-    if (isNaN(amount) || amount < 0) {
-      alert("Enter a valid GP payout amount.");
+    if (isNaN(amount) || amount < 0 || isNaN(markupAmount) || markupAmount < 0) {
+      alert("Enter valid GP amounts.");
       return;
     }
 
@@ -1010,11 +1033,12 @@
       rsn: rsn,
       itemName: itemName,
       accountType: typeSel.value,
-      amount: amount
+      amount: amount,
+      markupAmount: markupAmount
     });
 
     btn.disabled = false;
-    btn.textContent = "💸 Log & Send to Discord";
+    btn.textContent = "💸 Log & Send";
 
     if (ok) {
       document.getElementById("payoutRsnInput").value = "";
@@ -1033,8 +1057,11 @@
     const badge = document.getElementById("totalPaidBadge");
     if (!list || !badge) return;
 
-    const totalPaid = payoutLog.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-    badge.textContent = `Total Paid: ${formatGp(totalPaid)} gp (${payoutLog.length})`;
+    const totalMarkupCost = payoutLog.reduce((sum, p) => {
+      const cost = p.markupAmount !== undefined ? Number(p.markupAmount) : Number(p.amount);
+      return sum + (cost || 0);
+    }, 0);
+    badge.textContent = `Event Cost (Markup): ${formatGp(totalMarkupCost)} gp (${payoutLog.length})`;
 
     if (payoutLog.length === 0) {
       list.innerHTML = `<div style="font-size: 0.74rem; color: #888; padding: 4px;">No payouts logged yet.</div>`;
@@ -1044,13 +1071,14 @@
     list.innerHTML = "";
     payoutLog.forEach(entry => {
       const dateStr = entry.paidAt ? new Date(entry.paidAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+      const markupVal = entry.markupAmount !== undefined ? Number(entry.markupAmount) : Number(entry.amount);
       const row = document.createElement("div");
       row.className = "host-item-row";
       row.innerHTML = `
         <div style="min-width:0; overflow:hidden; text-overflow:ellipsis;">
           <strong style="color: var(--xmas-gold);">${entry.rsn}</strong> — ${entry.itemName}<br>
-          <span style="font-size: 0.72rem; color: #2ecc71;">${Number(entry.amount).toLocaleString()} gp</span>
-          <span style="font-size: 0.7rem; color: #aaa;">• ${entry.accountType} ${dateStr ? `(${dateStr})` : ""}</span>
+          <span style="font-size: 0.72rem; color: #2ecc71;">Cost: ${markupVal.toLocaleString()} gp</span>
+          <span style="font-size: 0.7rem; color: #aaa;">(Traded: ${Number(entry.amount).toLocaleString()} gp • ${entry.accountType}${dateStr ? ` • ${dateStr}` : ""})</span>
         </div>
         <button type="button" class="btn-sm btn-danger" title="Delete Log Entry" onclick="deletePayoutEntry('${entry.id}')">✕</button>
       `;
